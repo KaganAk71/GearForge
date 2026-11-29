@@ -163,6 +163,14 @@ function rebuildGears() {
   clearGroup(gear1Pivot);
   clearGroup(gear2Pivot);
 
+  // Remove any extra children from assemblyGroup (e.g., coaxial hub)
+  while (assemblyGroup.children.length > 2) {
+    const extra = assemblyGroup.children[assemblyGroup.children.length - 1];
+    if (extra.geometry) extra.geometry.dispose();
+    if (extra.material) extra.material.dispose();
+    assemblyGroup.remove(extra);
+  }
+
   const { m1, m2 } = getMaterials();
   const isDark = state.theme === 'dark';
   const ringColor1 = isDark ? 0xe4e5e9 : 0x2c2d32;
@@ -204,9 +212,22 @@ function rebuildGears() {
       gear2Pivot.position.x = centerDist * 0.5;
       gear2Pivot.position.y = state.gear2.thickness * 0.5;
     } else {
+      // Coaxial: add a solid connecting hub cylinder between the two gears
       gear1Pivot.position.x = 0;
       gear2Pivot.position.x = 0;
       gear2Pivot.position.y = state.gear1.thickness + state.gear2.thickness * 0.5;
+
+      const hubRadius = Math.max(
+        state.gear2.shaftRadius + 3,
+        Math.min(state.gear2.radius * 0.45, state.gear1.radius * 0.3)
+      );
+      const hubHeight = state.gear1.thickness * 0.15 + 0.5;
+      const hubGeo = new THREE.CylinderGeometry(hubRadius, hubRadius, hubHeight, 32);
+      const hubMat = m1.clone();
+      const hubMesh = new THREE.Mesh(hubGeo, hubMat);
+      hubMesh.castShadow = true;
+      hubMesh.position.y = state.gear1.thickness + hubHeight * 0.5;
+      assemblyGroup.add(hubMesh);
     }
     gear2Pivot.rotation.x = -Math.PI / 2;
     gear2Pivot.visible = true;
@@ -749,6 +770,41 @@ async function boot() {
   document.getElementById('wasmStatus').textContent = ok ? 'WASM ✓' : 'JS';
   applyTranslations(state.lang, state.mode === 'pair' || state.mode === 'coaxial');
   rebuildGears();
+  injectCustomSpinners();
   requestAnimationFrame(animate);
 }
+
+// Replace native number spinners with themed ▲▼ buttons
+function injectCustomSpinners() {
+  document.querySelectorAll('.num-unit input[type="number"]').forEach((input) => {
+    const parent = input.closest('.num-unit');
+    if (!parent || parent.querySelector('.step-btns')) return;
+
+    const wrap = document.createElement('div');
+    wrap.className = 'step-btns';
+
+    const up = document.createElement('button');
+    up.type = 'button';
+    up.className = 'step-btn';
+    up.textContent = '▲';
+    up.addEventListener('click', () => {
+      input.stepUp();
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+
+    const down = document.createElement('button');
+    down.type = 'button';
+    down.className = 'step-btn';
+    down.textContent = '▼';
+    down.addEventListener('click', () => {
+      input.stepDown();
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+
+    wrap.appendChild(up);
+    wrap.appendChild(down);
+    parent.appendChild(wrap);
+  });
+}
+
 boot();

@@ -53,7 +53,32 @@ html, body {
   color: var(--text-main);
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
+  color-scheme: light;
   transition: background-color 0.28s var(--ease-m3), color 0.28s var(--ease-m3);
+}
+
+[data-theme="dark"],
+[data-theme="dark"] body {
+  color-scheme: dark;
+}
+
+/* Number input spinner arrows — consistent across themes */
+input[type="number"] {
+  color-scheme: inherit;
+  -moz-appearance: textfield;
+}
+
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+/* Firefox: re-enable spinners with our styling */
+@-moz-document url-prefix() {
+  input[type="number"] {
+    -moz-appearance: textfield;
+  }
 }
 
 .app-shell {
@@ -410,11 +435,11 @@ html, body {
 .num-unit {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
   background: var(--bg-input);
   border: 1px solid var(--border);
   border-radius: 8px;
-  padding: 2px 7px;
+  padding: 2px 4px 2px 7px;
 }
 
 .num-unit input[type="number"] {
@@ -431,6 +456,40 @@ html, body {
 .num-unit span {
   font-size: 10.5px;
   color: var(--text-muted);
+  padding-right: 2px;
+}
+
+.num-unit .step-btns {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin-left: 2px;
+}
+
+.num-unit .step-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 11px;
+  border: none;
+  background: var(--bg-hover);
+  color: var(--text-muted);
+  border-radius: 3px;
+  cursor: pointer;
+  font-size: 8px;
+  line-height: 1;
+  padding: 0;
+  transition: background-color 0.12s var(--ease-m3), color 0.12s var(--ease-m3);
+}
+
+.num-unit .step-btn:hover {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.num-unit .step-btn:active {
+  transform: scale(0.9);
 }
 
 .num-unit.full {

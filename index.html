@@ -4,11 +4,28 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>GearForge 3D — Material Parametrik Dişli &amp; WASM Analiz</title>
-  <!-- Local system fonts take priority; Google Fonts loads only as fallback -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=2" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="styles.css?v=3" />
+  <script>
+    // Load Google Fonts only if Inter / JetBrains Mono are NOT available locally
+    (function() {
+      var canvas = document.createElement('canvas');
+      var ctx = canvas.getContext('2d');
+      function hasFont(name) {
+        ctx.font = '20px ' + name + ', monospace';
+        var w1 = ctx.measureText('ABCxyz019').width;
+        ctx.font = '20px monospace';
+        var w2 = ctx.measureText('ABCxyz019').width;
+        return Math.abs(w1 - w2) > 1;
+      }
+      if (!hasFont('Inter') || !hasFont('JetBrains Mono')) {
+        var link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap';
+        document.head.appendChild(link);
+      }
+    })();
+  </script>
   <script type="importmap">
     {
       "imports": {
@@ -616,6 +633,6 @@
     </main>
   </div>
 
-  <script type="module" src="js/main.js?v=2"></script>
+  <script type="module" src="js/main.js?v=3"></script>
 </body>
 </html>
