@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { ThreeMFLoader } from '../vendor/three/3MFLoader.js';
-import * as fflate from '../vendor/three/fflate.module.js';
+import { ThreeMFLoader } from 'three/addons/3MFLoader.js';
+import * as fflate from 'three/addons/fflate.module.js';
 import { wasmCalcMeshVolume, wasmEstimate3mfLoad } from './wasmBridge.js';
 
 export const FILAMENTS = {

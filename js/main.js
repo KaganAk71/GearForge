@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { STLExporter } from 'three/addons/exporters/STLExporter.js';
+import { OrbitControls } from 'three/addons/OrbitControls.js';
+import { STLExporter } from 'three/addons/STLExporter.js';
 import { initWasm, wasmCalcKinematics } from './wasmBridge.js';
 import { createGearGeometry } from './gearGeometry.js';
 import { applyTranslations } from './i18n.js';
