@@ -80,10 +80,19 @@ export function buildGearShape(params) {
   const maxRimInner = Math.max(rootRadius - 3.5, 4);
   const rimInnerRadius = Math.min(rootRadius * (innerRatio / 100), maxRimInner);
 
-  if (centerType === 'hollow') {
-    if (rimInnerRadius > 2.5) {
+  if (centerType === 'solid') {
+    // Solid center: only the shaft bore hole
+    if (shaftRadius > 0.5 && shaftRadius < rootRadius - 1) {
+      const shaftHole = new THREE.Path();
+      shaftHole.absarc(0, 0, shaftRadius, 0, Math.PI * 2, true);
+      shape.holes.push(shaftHole);
+    }
+  } else if (centerType === 'hollow') {
+    // Hollow center: single circular cutout (the larger of rimInner vs shaft)
+    const holeR = Math.max(rimInnerRadius, shaftRadius);
+    if (holeR > 1.5) {
       const hole = new THREE.Path();
-      hole.absarc(0, 0, rimInnerRadius, 0, Math.PI * 2, true);
+      hole.absarc(0, 0, holeR, 0, Math.PI * 2, true);
       shape.holes.push(hole);
     }
   } else if (centerType === 'spokes') {
@@ -130,8 +139,8 @@ export function buildGearShape(params) {
       }
     }
 
-    // Center shaft hole inside the hub
-    if (shaftRadius > 0.5 && shaftRadius < rimInnerRadius - 1) {
+    // Shaft bore inside the hub (never overlaps with spoke cutouts)
+    if (shaftRadius > 0.5 && shaftRadius < hubRadius - 0.5) {
       const shaftHole = new THREE.Path();
       shaftHole.absarc(0, 0, shaftRadius, 0, Math.PI * 2, true);
       shape.holes.push(shaftHole);

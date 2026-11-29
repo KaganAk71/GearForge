@@ -322,20 +322,22 @@ function updateCenterOptionsVisibility(prefix, centerType) {
   const innerRadiusField = document.getElementById(`${prefix}InnerRadiusField`);
   const shaftField = document.getElementById(`${prefix}ShaftField`);
 
+  // Shaft bore is always visible (all center types can have a center hole)
+  box.classList.remove('hidden');
+  shaftField.classList.remove('hidden');
+
   if (centerType === 'solid') {
-    box.classList.add('hidden');
+    spokeCountField.classList.add('hidden');
+    spokeWidthField.classList.add('hidden');
+    innerRadiusField.classList.add('hidden');
   } else if (centerType === 'hollow') {
-    box.classList.remove('hidden');
     spokeCountField.classList.add('hidden');
     spokeWidthField.classList.add('hidden');
     innerRadiusField.classList.remove('hidden');
-    shaftField.classList.add('hidden');
   } else {
-    box.classList.remove('hidden');
     spokeCountField.classList.remove('hidden');
     spokeWidthField.classList.remove('hidden');
     innerRadiusField.classList.remove('hidden');
-    shaftField.classList.remove('hidden');
   }
 }
 
@@ -363,9 +365,23 @@ function syncGear2FromModule() {
   document.getElementById('g2RadiusNum').value = state.gear2.radius;
 }
 
+function applyCoaxialFit() {
+  if (state.mode !== 'coaxial' || !document.getElementById('coaxialFit').checked) return;
+  const m1 = (state.gear1.radius * 2) / state.gear1.teeth;
+  const rootR1 = Math.max(state.gear1.radius - 1.15 * m1, 4);
+  const ratioPct = Math.min(80, Math.max(25, Math.round((state.gear2.radius / rootR1) * 100)));
+  state.gear1.innerRatio = ratioPct;
+  state.gear1.shaftRadius = state.gear2.shaftRadius;
+  document.getElementById('g1InnerRatio').value = ratioPct;
+  document.getElementById('g1InnerRatioNum').value = ratioPct;
+  document.getElementById('g1ShaftRadius').value = state.gear1.shaftRadius;
+  document.getElementById('g1ShaftRadiusNum').value = state.gear1.shaftRadius;
+}
+
 // Gear 1 & 2 Inputs
 bindPairInput('g1Radius', 'g1RadiusNum', state.gear1, 'radius', () => {
   syncGear2FromModule();
+  applyCoaxialFit();
   rebuildGears();
 });
 bindPairInput('g1Teeth', 'g1TeethNum', state.gear1, 'teeth', () => {
@@ -390,6 +406,7 @@ bindPairInput('g2Radius', 'g2RadiusNum', state.gear2, 'radius', () => {
     document.getElementById('g2Radius').value = state.gear2.radius;
     document.getElementById('g2RadiusNum').value = state.gear2.radius;
   }
+  applyCoaxialFit();
   rebuildGears();
 });
 bindPairInput('g2Teeth', 'g2TeethNum', state.gear2, 'teeth', () => {
@@ -407,6 +424,13 @@ document.getElementById('syncModule').addEventListener('change', (e) => {
   state.syncModule = e.target.checked;
   if (state.syncModule) {
     syncGear2FromModule();
+    rebuildGears();
+  }
+});
+
+document.getElementById('coaxialFit').addEventListener('change', (e) => {
+  if (e.target.checked) {
+    applyCoaxialFit();
     rebuildGears();
   }
 });
@@ -459,10 +483,14 @@ modeBtns.forEach((btn) => {
     if (state.mode === 'coaxial') {
       state.syncModule = false;
       document.getElementById('syncModule').checked = false;
+      document.getElementById('coaxialFitRow').classList.remove('hidden');
     } else if (state.mode === 'pair') {
       state.syncModule = true;
       document.getElementById('syncModule').checked = true;
+      document.getElementById('coaxialFitRow').classList.add('hidden');
       syncGear2FromModule();
+    } else {
+      document.getElementById('coaxialFitRow').classList.add('hidden');
     }
     applyTranslations(state.lang, isTwoGears);
     rebuildGears();
