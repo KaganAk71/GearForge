@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="tr" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>GearForge 3D — Material Parametrik Dişli &amp; WASM Analiz</title>
+  <!-- Local system fonts take priority; Google Fonts loads only as fallback -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/three.module.js",
+        "three/addons/": "./vendor/three/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Material App Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="12" cy="12" r="3.5" />
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <div class="brand-row">
+            <h1 class="brand-title">GearForge <span>3D</span></h1>
+            <span class="wasm-pill" id="wasmStatus" title="100% Local WebAssembly">WASM</span>
+          </div>
+          <p class="brand-subtitle" data-i18n="appSubtitle">Yerel Parametrik Dişli &amp; 3MF Analiz</p>
+        </div>
+      </div>
+
+      <div class="topbar-center">
+        <div class="segmented-control" id="modeControl" role="group" aria-label="Gear Mode">
+          <button type="button" class="seg-btn" data-mode="single" data-i18n="modeSingle">Tek</button>
+          <button type="button" class="seg-btn active" data-mode="pair" data-i18n="modePair">Yan Yana</button>
+          <button type="button" class="seg-btn" data-mode="coaxial" data-i18n="modeCoaxial">Merkez</button>
+        </div>
+
+        <select id="presetSelect" aria-label="Preset">
+          <option value="custom" data-i18n="presetCustom">Özel Ayar</option>
+          <option value="reduction2" data-i18n="presetReduction2">2:1 (36 / 18)</option>
+          <option value="reduction3" data-i18n="presetReduction3">3:1 (45 / 15)</option>
+          <option value="equal" data-i18n="presetEqual">1:1 (24 / 24)</option>
+          <option value="clockwork" data-i18n="presetClockwork">4:1 (48 / 12)</option>
+        </select>
+      </div>
+
+      <div class="topbar-actions">
+        <button type="button" class="m3-btn" id="import3mfBtn" title="3MF Yük Analizi">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="17 8 12 3 7 8" />
+            <line x1="12" y1="3" x2="12" y2="15" />
+          </svg>
+          <span class="btn-label" data-i18n="import3mf">3MF</span>
+        </button>
+        <input type="file" id="threemfFileInput" accept=".3mf" class="hidden" />
+
+        <button type="button" class="m3-btn tonal" id="exportStlBtn" title="STL İndir">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="7 10 12 15 17 10" />
+            <line x1="12" y1="15" x2="12" y2="3" />
+          </svg>
+          <span class="btn-label" data-i18n="exportStl">STL</span>
+        </button>
+
+        <button type="button" class="m3-btn icon-only" id="langToggle" aria-label="Language">
+          <span class="lang-badge" id="langLabel">TR</span>
+        </button>
+
+        <button type="button" class="m3-btn icon-only" id="themeToggle" aria-label="Theme">
+          <svg class="sun-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="5" />
+            <line x1="12" y1="1" x2="12" y2="3" />
+            <line x1="12" y1="21" x2="12" y2="23" />
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
+            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
+            <line x1="1" y1="12" x2="3" y2="12" />
+            <line x1="21" y1="12" x2="23" y2="12" />
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
+            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
+          </svg>
+          <svg class="moon-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Mobile / Half-Screen Navigation Tabs -->
+    <nav class="mobile-nav" id="mobileNav" aria-label="Workspace Sections">
+      <button type="button" class="mobile-tab" data-pane="left" data-i18n="navDesign">Tasarım</button>
+      <button type="button" class="mobile-tab active" data-pane="center" data-i18n="navView">3B Sahne</button>
+      <button type="button" class="mobile-tab" data-pane="right" data-i18n="navCalc">Hesapla &amp; 3MF</button>
+    </nav>
+
+    <!-- Main Single-Screen Workspace -->
+    <main class="workspace" data-active-pane="center">
+      <!-- Left Panel: Gear Parameters -->
+      <aside class="panel panel-left">
+        <div class="panel-tabs" id="gearTabs">
+          <button type="button" class="tab-btn active" data-gear="1">
+            <span class="dot dot-primary"></span>
+            <span data-i18n="gear1Tab">1. Dişli (Büyük)</span>
+          </button>
+          <button type="button" class="tab-btn" data-gear="2" id="gear2TabBtn">
+            <span class="dot dot-secondary"></span>
+            <span data-i18n="gear2Tab">2. Dişli (Küçük)</span>
+          </button>
+        </div>
+
+        <div class="panel-scroll">
+          <!-- Gear 1 -->
+          <section class="control-section" id="gear1Controls">
+            <div class="field">
+              <div class="field-header">
+                <label for="g1Radius" data-i18n="pitchRadius">Yarıçap (R)</label>
+                <div class="num-unit">
+                  <input type="number" id="g1RadiusNum" min="15" max="150" step="1" value="60" />
+                  <span>mm</span>
+                </div>
+              </div>
+              <input type="range" id="g1Radius" min="15" max="150" step="1" value="60" />
+            </div>
+
+            <div class="field">
+              <div class="field-header">
+                <label for="g1Teeth" data-i18n="teethCount">Diş Sayısı (z)</label>
+                <div class="num-unit">
+                  <input type="number" id="g1TeethNum" min="6" max="96" step="1" value="36" />
+                  <span data-i18n="teethUnit">diş</span>
+                </div>
+              </div>
+              <input type="range" id="g1Teeth" min="6" max="96" step="1" value="36" />
+            </div>
+
+            <div class="field">
+              <div class="field-header">
+                <label for="g1Thickness" data-i18n="thickness">Kalınlık (h)</label>
+                <div class="num-unit">
+                  <input type="number" id="g1ThicknessNum" min="4" max="40" step="1" value="14" />
+                  <span>mm</span>
+                </div>
+              </div>
+              <input type="range" id="g1Thickness" min="4" max="40" step="1" value="14" />
+            </div>
+
+            <h2 class="section-title" data-i18n="centerTitle">Dişli Ortası</h2>
+            <div class="segmented-control three-way" id="g1CenterType">
+              <button type="button" class="seg-btn" data-center="solid" data-i18n="centerSolid">Dolu</button>
+              <button type="button" class="seg-btn" data-center="hollow" data-i18n="centerHollow">Boş</button>
+              <button type="button" class="seg-btn active" data-center="spokes" data-i18n="centerSpokes">Çıtalı</button>
+            </div>
+
+            <div id="g1CenterOptions" class="sub-fields">
+              <div class="field" id="g1SpokeCountField">
+                <div class="field-header">
+                  <label for="g1Spokes" data-i18n="spokeCount">Çıta Sayısı</label>
+                  <div class="num-unit">
+                    <input type="number" id="g1SpokesNum" min="2" max="12" step="1" value="3" />
+                    <span data-i18n="spokeUnit">adet</span>
+                  </div>
+                </div>
+                <input type="range" id="g1Spokes" min="2" max="12" step="1" value="3" />
+              </div>
+
+              <div class="field" id="g1SpokeWidthField">
+                <div class="field-header">
+                  <label for="g1SpokeWidth" data-i18n="spokeWidth">Çıta Kalınlığı</label>
+                  <div class="num-unit">
+                    <input type="number" id="g1SpokeWidthNum" min="3" max="25" step="0.5" value="8" />
+                    <span>mm</span>
+                  </div>
+                </div>
+                <input type="range" id="g1SpokeWidth" min="3" max="25" step="0.5" value="8" />
+              </div>
+
+              <div class="field" id="g1InnerRadiusField">
+                <div class="field-header">
+                  <label for="g1InnerRatio" data-i18n="innerOpenRatio">Boşluk Oranı</label>
+                  <div class="num-unit">
+                    <input type="number" id="g1InnerRatioNum" min="25" max="80" step="1" value="65" />
+                    <span>%</span>
+                  </div>
+                </div>
+                <input type="range" id="g1InnerRatio" min="25" max="80" step="1" value="65" />
+              </div>
+
+              <div class="field" id="g1ShaftField">
+                <div class="field-header">
+                  <label for="g1ShaftRadius" data-i18n="shaftRadius">Mil Deliği</label>
+                  <div class="num-unit">
+                    <input type="number" id="g1ShaftRadiusNum" min="0" max="25" step="0.5" value="6" />
+                    <span>mm</span>
+                  </div>
+                </div>
+                <input type="range" id="g1ShaftRadius" min="0" max="25" step="0.5" value="6" />
+              </div>
+            </div>
+          </section>
+
+          <!-- Gear 2 -->
+          <section class="control-section hidden" id="gear2Controls">
+            <div class="sync-banner">
+              <label class="checkbox-row">
+                <input type="checkbox" id="syncModule" checked />
+                <span data-i18n="syncModuleLabel">Modülü eşitle (diş uyumu)</span>
+              </label>
+            </div>
+
+            <div class="field">
+              <div class="field-header">
+                <label for="g2Radius" data-i18n="pitchRadius">Yarıçap (R)</label>
+                <div class="num-unit">
+                  <input type="number" id="g2RadiusNum" min="10" max="150" step="0.5" value="30" />
+                  <span>mm</span>
+                </div>
+              </div>
+              <input type="range" id="g2Radius" min="10" max="150" step="0.5" value="30" />
+            </div>
+
+            <div class="field">
+              <div class="field-header">
+                <label for="g2Teeth" data-i18n="teethCount">Diş Sayısı (z)</label>
+                <div class="num-unit">
+                  <input type="number" id="g2TeethNum" min="6" max="96" step="1" value="18" />
+                  <span data-i18n="teethUnit">diş</span>
+                </div>
+              </div>
+              <input type="range" id="g2Teeth" min="6" max="96" step="1" value="18" />
+            </div>
+
+            <div class="field">
+              <div class="field-header">
+                <label for="g2Thickness" data-i18n="thickness">Kalınlık (h)</label>
+                <div class="num-unit">
+                  <input type="number" id="g2ThicknessNum" min="4" max="40" step="1" value="14" />
+                  <span>mm</span>
+                </div>
+              </div>
+              <input type="range" id="g2Thickness" min="4" max="40" step="1" value="14" />
+            </div>
+
+            <h2 class="section-title" data-i18n="centerTitle">Dişli Ortası</h2>
+            <div class="segmented-control three-way" id="g2CenterType">
+              <button type="button" class="seg-btn" data-center="solid" data-i18n="centerSolid">Dolu</button>
+              <button type="button" class="seg-btn active" data-center="hollow" data-i18n="centerHollow">Boş</button>
+              <button type="button" class="seg-btn" data-center="spokes" data-i18n="centerSpokes">Çıtalı</button>
+            </div>
+
+            <div id="g2CenterOptions" class="sub-fields">
+              <div class="field" id="g2SpokeCountField">
+                <div class="field-header">
+                  <label for="g2Spokes" data-i18n="spokeCount">Çıta Sayısı</label>
+                  <div class="num-unit">
+                    <input type="number" id="g2SpokesNum" min="2" max="12" step="1" value="3" />
+                    <span data-i18n="spokeUnit">adet</span>
+                  </div>
+                </div>
+                <input type="range" id="g2Spokes" min="2" max="12" step="1" value="3" />
+              </div>
+
+              <div class="field" id="g2SpokeWidthField">
+                <div class="field-header">
+                  <label for="g2SpokeWidth" data-i18n="spokeWidth">Çıta Kalınlığı</label>
+                  <div class="num-unit">
+                    <input type="number" id="g2SpokeWidthNum" min="3" max="25" step="0.5" value="6" />
+                    <span>mm</span>
+                  </div>
+                </div>
+                <input type="range" id="g2SpokeWidth" min="3" max="25" step="0.5" value="6" />
+              </div>
+
+              <div class="field" id="g2InnerRadiusField">
+                <div class="field-header">
+                  <label for="g2InnerRatio" data-i18n="innerOpenRatio">Boşluk Oranı</label>
+                  <div class="num-unit">
+                    <input type="number" id="g2InnerRatioNum" min="25" max="80" step="1" value="55" />
+                    <span>%</span>
+                  </div>
+                </div>
+                <input type="range" id="g2InnerRatio" min="25" max="80" step="1" value="55" />
+              </div>
+
+              <div class="field" id="g2ShaftField">
+                <div class="field-header">
+                  <label for="g2ShaftRadius" data-i18n="shaftRadius">Mil Deliği</label>
+                  <div class="num-unit">
+                    <input type="number" id="g2ShaftRadiusNum" min="0" max="25" step="0.5" value="5" />
+                    <span>mm</span>
+                  </div>
+                </div>
+                <input type="range" id="g2ShaftRadius" min="0" max="25" step="0.5" value="5" />
+              </div>
+            </div>
+          </section>
+
+          <!-- Appearance -->
+          <section class="control-section compact-bottom">
+            <h2 class="section-title" data-i18n="appearanceTitle">Görünüm</h2>
+            <div class="field compact">
+              <select id="materialSelect" aria-label="Material">
+                <option value="steel" data-i18n="matSteel">Fırçalanmış Çelik</option>
+                <option value="graphite" data-i18n="matGraphite">Mat Grafit</option>
+                <option value="aluminum" data-i18n="matAluminum">Eloksallı Alüminyum</option>
+                <option value="polymer" data-i18n="matPolymer">Beyaz / Gri Polimer</option>
+              </select>
+            </div>
+            <div class="toggle-row inline">
+              <label class="checkbox-row">
+                <input type="checkbox" id="wireframeToggle" />
+                <span data-i18n="wireframeLabel">Tel Kafes</span>
+              </label>
+              <label class="checkbox-row">
+                <input type="checkbox" id="pitchCircleToggle" checked />
+                <span data-i18n="pitchCircleLabel">Bölüm Dairesi</span>
+              </label>
+            </div>
+          </section>
+        </div>
+      </aside>
+
+      <!-- Center 3D Viewport -->
+      <section class="viewport-wrap" id="viewportDropZone">
+        <div id="canvasContainer" class="canvas-container"></div>
+
+        <div class="drop-overlay hidden" id="dropOverlay">
+          <div class="drop-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="17 8 12 3 7 8" />
+              <line x1="12" y1="3" x2="12" y2="15" />
+            </svg>
+            <p data-i18n="drop3mfPrompt">.3mf dosyasını bırakın — Otomatik Ayar &amp; WASM Yük Analizi</p>
+          </div>
+        </div>
+
+        <div class="viewport-hud top-left">
+          <button type="button" class="hud-btn" data-cam="iso" data-i18n="camIso">İzo</button>
+          <button type="button" class="hud-btn" data-cam="top" data-i18n="camTop">Üst</button>
+          <button type="button" class="hud-btn" data-cam="front" data-i18n="camFront">Ön</button>
+        </div>
+
+        <div class="viewport-hud bottom-center">
+          <button type="button" class="hud-btn primary" id="playPauseBtn">
+            <span id="playIcon">❚❚</span>
+            <span id="playLabel" data-i18n="pauseAnim">Duraklat</span>
+          </button>
+          <div class="rpm-inline">
+            <label for="driveRpm">RPM</label>
+            <input type="number" id="driveRpm" min="0" max="600" step="1" value="30" />
+          </div>
+          <div class="live-turns">
+            <span data-i18n="liveTurnLabel">Tur:</span>
+            <strong id="liveTurnsVal">0.00</strong>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Panel: Calculations & 3MF Analyzer -->
+      <aside class="panel panel-right">
+        <div class="panel-tabs" id="rightTabs">
+          <button type="button" class="tab-btn active" data-rtab="calc" data-i18n="tabCalc">Hesaplamalar</button>
+          <button type="button" class="tab-btn" data-rtab="threemf" data-i18n="tab3mf">3MF Baskı Analizi</button>
+        </div>
+
+        <div class="panel-scroll">
+          <!-- Tab 1: Engineering & Turn Calculations -->
+          <div id="rightCalcPane">
+            <div class="calc-card">
+              <div class="calc-card-header">
+                <span class="dot dot-primary"></span>
+                <h3 data-i18n="gear1Metrics">1. Dişli Ölçüleri</h3>
+              </div>
+              <div class="metrics-grid">
+                <div class="metric">
+                  <span class="metric-label" data-i18n="mPitchDiam">Çap (D)</span>
+                  <span class="metric-value" id="m1Diam">—</span>
+                </div>
+                <div class="metric">
+                  <span class="metric-label" data-i18n="mOuterDiam">Dış Çap (Da)</span>
+                  <span class="metric-value" id="m1OuterDiam">—</span>
+                </div>
+                <div class="metric">
+                  <span class="metric-label" data-i18n="mCircumference">Çevre (2πR)</span>
+                  <span class="metric-value highlight" id="m1Circ">—</span>
+                </div>
+                <div class="metric">
+                  <span class="metric-label" data-i18n="mModule">Modül (m)</span>
+                  <span class="metric-value" id="m1Mod">—</span>
+                </div>
+                <div class="metric">
+                  <span class="metric-label" data-i18n="mArea">Alan (A)</span>
+                  <span class="metric-value highlight" id="m1Area">—</span>
+                </div>
+                <div class="metric">
+                  <span class="metric-label" data-i18n="mVolume">Hacim (V)</span>
+                  <span class="metric-value" id="m1Vol">—</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="calc-card" id="gear2MetricsCard">
+              <div class="calc-card-header">
+                <span class="dot dot-secondary"></span>
+                <h3 data-i18n="gear2Metrics">2. Dişli Ölçüleri</h3>
+              </div>
+              <div class="metrics-grid">
+                <div class="metric">
+                  <span class="metric-label" data-i18n="mPitchDiam">Çap (D)</span>
+                  <span class="metric-value" id="m2Diam">—</span>
+                </div>
+                <div class="metric">
+                  <span class="metric-label" data-i18n="mOuterDiam">Dış Çap (Da)</span>
+                  <span class="metric-value" id="m2OuterDiam">—</span>
+                </div>
+                <div class="metric">
+                  <span class="metric-label" data-i18n="mCircumference">Çevre (2πR)</span>
+                  <span class="metric-value highlight" id="m2Circ">—</span>
+                </div>
+                <div class="metric">
+                  <span class="metric-label" data-i18n="mModule">Modül (m)</span>
+                  <span class="metric-value" id="m2Mod">—</span>
+                </div>
+                <div class="metric">
+                  <span class="metric-label" data-i18n="mArea">Alan (A)</span>
+                  <span class="metric-value highlight" id="m2Area">—</span>
+                </div>
+                <div class="metric">
+                  <span class="metric-label" data-i18n="mVolume">Hacim (V)</span>
+                  <span class="metric-value" id="m2Vol">—</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="calc-card">
+              <div class="calc-card-header">
+                <h3 data-i18n="turnCalcTitle">Tur &amp; Aktarım</h3>
+              </div>
+              <div class="two-col-inputs">
+                <div class="field compact" id="inputTurnsField">
+                  <div class="field-header">
+                    <label for="calcInputTurns" data-i18n="inputTurnsLabel">1. Tur</label>
+                  </div>
+                  <div class="num-unit full">
+                    <input type="number" id="calcInputTurns" min="0.1" max="10000" step="0.5" value="1" />
+                    <span data-i18n="turnUnit">tur</span>
+                  </div>
+                </div>
+                <div class="field compact">
+                  <div class="field-header">
+                    <label for="calcDuration" data-i18n="durationLabel">Süre</label>
+                  </div>
+                  <div class="num-unit full">
+                    <input type="number" id="calcDuration" min="1" max="3600" step="1" value="60" />
+                    <span data-i18n="secUnit">sn</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="metrics-grid">
+                <div class="metric" id="ratioMetric">
+                  <span class="metric-label" data-i18n="mGearRatio">Oran (i)</span>
+                  <span class="metric-value highlight" id="mRatio">—</span>
+                </div>
+                <div class="metric" id="centerDistMetric">
+                  <span class="metric-label" data-i18n="mCenterDist">Eksen Mes.</span>
+                  <span class="metric-value" id="mCenterDist">—</span>
+                </div>
+                <div class="metric" id="outRpmMetric">
+                  <span class="metric-label" data-i18n="mOutRpm">2. Hız</span>
+                  <span class="metric-value highlight" id="mOutRpm">—</span>
+                </div>
+                <div class="metric" id="outTurnsMetric">
+                  <span class="metric-label" data-i18n="mOutTurns">2. Tur</span>
+                  <span class="metric-value highlight" id="mOutTurns">—</span>
+                </div>
+                <div class="metric">
+                  <span class="metric-label" data-i18n="mLinearSpeed">Çev. Hız</span>
+                  <span class="metric-value" id="mLinearSpeed">—</span>
+                </div>
+                <div class="metric">
+                  <span class="metric-label" data-i18n="mTotalTurnsTime">Sürede Tur</span>
+                  <span class="metric-value" id="mTotalTurnsTime">—</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab 2: 3MF Load & Tolerance Analyzer -->
+          <div id="right3mfPane" class="hidden">
+            <div class="calc-card">
+              <div class="calc-card-header space-between">
+                <h3 data-i18n="threemfTitle">3MF Yük &amp; Tolerans</h3>
+                <div class="badge-row">
+                  <span class="auto-badge hidden" id="autoDetectedBadge" data-i18n="autoDetected">Otomatik</span>
+                  <button type="button" class="mini-btn hidden" id="clear3mfBtn" data-i18n="clear3mf">Dişliye Dön</button>
+                </div>
+              </div>
+
+              <div class="drop-mini" id="dropMiniZone">
+                <span id="threemfFileName" data-i18n="drop3mfHint">.3mf sürükleyin veya seçin</span>
+              </div>
+
+              <div class="print-params">
+                <div class="two-col-inputs">
+                  <div class="field compact">
+                    <div class="field-header">
+                      <label for="printFilament" data-i18n="filamentLabel">Filament</label>
+                    </div>
+                    <select id="printFilament">
+                      <option value="pla">PLA</option>
+                      <option value="petg">PETG</option>
+                      <option value="abs">ABS</option>
+                      <option value="pa12">Nylon PA12</option>
+                      <option value="cfpa">CF-Nylon</option>
+                    </select>
+                  </div>
+                  <div class="field compact">
+                    <div class="field-header">
+                      <label for="printPattern" data-i18n="patternLabel">Dolgu Türü</label>
+                    </div>
+                    <select id="printPattern">
+                      <option value="gyroid" data-i18n="patGyroid">Gyroid</option>
+                      <option value="honeycomb" data-i18n="patHoneycomb">Bal Peteği</option>
+                      <option value="grid" data-i18n="patGrid">Izgara (Grid)</option>
+                      <option value="rectilinear" data-i18n="patRectilinear">Doğrusal</option>
+                      <option value="concentric" data-i18n="patConcentric">Eş Merkezli</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="two-col-inputs">
+                  <div class="field compact">
+                    <div class="field-header">
+                      <label for="printInfill" data-i18n="infillLabel">Doluluk</label>
+                    </div>
+                    <div class="num-unit full">
+                      <input type="number" id="printInfill" min="10" max="100" step="5" value="40" />
+                      <span>%</span>
+                    </div>
+                  </div>
+                  <div class="field compact">
+                    <div class="field-header">
+                      <label for="printTolerance" data-i18n="toleranceLabel">Tolerans</label>
+                    </div>
+                    <div class="num-unit full">
+                      <input type="number" id="printTolerance" min="0.05" max="0.6" step="0.05" value="0.20" />
+                      <span>mm</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="two-col-inputs">
+                  <div class="field compact">
+                    <div class="field-header">
+                      <label for="printWalls" data-i18n="wallsLabel">Duvar</label>
+                    </div>
+                    <div class="num-unit full">
+                      <input type="number" id="printWalls" min="1" max="10" step="1" value="4" />
+                      <span data-i18n="wallUnit">kat</span>
+                    </div>
+                  </div>
+                  <div class="field compact">
+                    <div class="field-header">
+                      <label for="printSafety" data-i18n="safetyLabel">Emniyet</label>
+                    </div>
+                    <div class="num-unit full">
+                      <input type="number" id="printSafety" min="1.0" max="5.0" step="0.25" value="2.0" />
+                      <span>x</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="metrics-grid" id="threemfResults">
+                <div class="metric">
+                  <span class="metric-label" data-i18n="m3mfDims">Boyut</span>
+                  <span class="metric-value" id="m3mfDims">—</span>
+                </div>
+                <div class="metric">
+                  <span class="metric-label" data-i18n="m3mfWeight">Ağırlık</span>
+                  <span class="metric-value" id="m3mfWeight">—</span>
+                </div>
+                <div class="metric">
+                  <span class="metric-label" data-i18n="m3mfToothLoad">Diş Yükü</span>
+                  <span class="metric-value highlight" id="m3mfToothLoad">—</span>
+                </div>
+                <div class="metric">
+                  <span class="metric-label" data-i18n="m3mfTorque">Maks. Tork</span>
+                  <span class="metric-value highlight" id="m3mfTorque">—</span>
+                </div>
+                <div class="metric">
+                  <span class="metric-label" data-i18n="m3mfStaticLoad">Statik Yük</span>
+                  <span class="metric-value" id="m3mfStaticLoad">—</span>
+                </div>
+                <div class="metric">
+                  <span class="metric-label" data-i18n="m3mfTolLoss">Tolerans Kaybı</span>
+                  <span class="metric-value" id="m3mfTolLoss">—</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
