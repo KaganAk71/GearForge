@@ -212,22 +212,10 @@ function rebuildGears() {
       gear2Pivot.position.x = centerDist * 0.5;
       gear2Pivot.position.y = state.gear2.thickness * 0.5;
     } else {
-      // Coaxial: add a solid connecting hub cylinder between the two gears
+      // Coaxial: stack small gear directly on large gear center without blocking shaft bores
       gear1Pivot.position.x = 0;
       gear2Pivot.position.x = 0;
-      gear2Pivot.position.y = state.gear1.thickness + state.gear2.thickness * 0.5;
-
-      const hubRadius = Math.max(
-        state.gear2.shaftRadius + 3,
-        Math.min(state.gear2.radius * 0.45, state.gear1.radius * 0.3)
-      );
-      const hubHeight = state.gear1.thickness * 0.15 + 0.5;
-      const hubGeo = new THREE.CylinderGeometry(hubRadius, hubRadius, hubHeight, 32);
-      const hubMat = m1.clone();
-      const hubMesh = new THREE.Mesh(hubGeo, hubMat);
-      hubMesh.castShadow = true;
-      hubMesh.position.y = state.gear1.thickness + hubHeight * 0.5;
-      assemblyGroup.add(hubMesh);
+      gear2Pivot.position.y = state.gear1.thickness + state.gear2.thickness * 0.5 - 0.15;
     }
     gear2Pivot.rotation.x = -Math.PI / 2;
     gear2Pivot.visible = true;
