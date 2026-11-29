@@ -7,12 +7,19 @@ const TRI_OFFSET = 8192;
 
 export async function initWasm() {
   if (wasmExports) return true;
-  const response = await fetch('./wasm/gear_engine.wasm');
-  const bytes = await response.arrayBuffer();
-  const { instance } = await WebAssembly.instantiate(bytes, {});
-  wasmExports = instance.exports;
-  wasmMemory = wasmExports.memory;
-  return true;
+  try {
+    const response = await fetch('./wasm/gear_engine.wasm');
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const bytes = await response.arrayBuffer();
+    const { instance } = await WebAssembly.instantiate(bytes, {});
+    wasmExports = instance.exports;
+    wasmMemory = wasmExports.memory;
+    return true;
+  } catch (err) {
+    console.warn('WASM load failed, using JS math fallback:', err);
+    wasmExports = null;
+    return false;
+  }
 }
 
 export function isWasmReady() {
@@ -20,19 +27,25 @@ export function isWasmReady() {
 }
 
 export function wasmCalcModule(radius, teeth) {
-  return wasmExports.calc_module(radius, teeth);
+  if (wasmExports) return wasmExports.calc_module(radius, teeth);
+  return teeth > 0 ? (2 * radius) / teeth : 0;
 }
 
 export function wasmCalcCircumference(radius) {
-  return wasmExports.calc_circumference(radius);
+  if (wasmExports) return wasmExports.calc_circumference(radius);
+  return 2 * Math.PI * radius;
 }
 
 export function wasmCalcOuterDiameter(radius, teeth) {
-  return wasmExports.calc_outer_diameter(radius, teeth);
+  if (wasmExports) return wasmExports.calc_outer_diameter(radius, teeth);
+  const m = wasmCalcModule(radius, teeth);
+  return 2 * (radius + 0.9 * m);
 }
 
 export function wasmCalcRootRadius(radius, teeth) {
-  return wasmExports.calc_root_radius(radius, teeth);
+  if (wasmExports) return wasmExports.calc_root_radius(radius, teeth);
+  const m = wasmCalcModule(radius, teeth);
+  return Math.max(radius - 1.15 * m, 4);
 }
 
 export function wasmCalcKinematics({
@@ -44,23 +57,33 @@ export function wasmCalcKinematics({
   durationSec,
   coaxial,
 }) {
-  wasmExports.calc_kinematics(
-    driveRpm,
-    z1,
-    z2,
-    radius1,
-    inputTurns,
-    durationSec,
-    coaxial ? 1 : 0,
-    OUT_OFFSET
-  );
-  const out = new Float32Array(wasmMemory.buffer, OUT_OFFSET, 5);
+  if (wasmExports) {
+    wasmExports.calc_kinematics(
+      driveRpm,
+      z1,
+      z2,
+      radius1,
+      inputTurns,
+      durationSec,
+      coaxial ? 1 : 0,
+      OUT_OFFSET
+    );
+    const out = new Float32Array(wasmMemory.buffer, OUT_OFFSET, 5);
+    return {
+      ratio: out[0],
+      outRpm: out[1],
+      outTurns: out[2],
+      linearSpeed: out[3],
+      totalTurns: out[4],
+    };
+  }
+  const ratio = coaxial ? 1 : z2 > 0 ? z1 / z2 : 1;
   return {
-    ratio: out[0],
-    outRpm: out[1],
-    outTurns: out[2],
-    linearSpeed: out[3],
-    totalTurns: out[4],
+    ratio,
+    outRpm: driveRpm * ratio,
+    outTurns: inputTurns * ratio,
+    linearSpeed: ((driveRpm * 2 * Math.PI) / 60) * radius1,
+    totalTurns: (driveRpm / 60) * durationSec,
   };
 }
 

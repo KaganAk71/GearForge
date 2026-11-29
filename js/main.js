@@ -496,11 +496,17 @@ document.getElementById('pitchCircleToggle').addEventListener('change', (e) => {
 });
 
 // Theme & Language
-document.getElementById('themeToggle').addEventListener('click', () => {
-  state.theme = state.theme === 'dark' ? 'light' : 'dark';
+function applyTheme(theme) {
+  state.theme = theme === 'dark' ? 'dark' : 'light';
   document.documentElement.setAttribute('data-theme', state.theme);
+  document.body.setAttribute('data-theme', state.theme);
+  try { localStorage.setItem('gf_theme', state.theme); } catch {}
   rebuildGrid();
   rebuildGears();
+}
+
+document.getElementById('themeToggle').addEventListener('click', () => {
+  applyTheme(state.theme === 'dark' ? 'light' : 'dark');
 });
 
 document.getElementById('langToggle').addEventListener('click', () => {
@@ -730,8 +736,17 @@ function animate(now) {
 
 // Init WASM & Scene
 async function boot() {
-  await initWasm();
-  document.getElementById('wasmStatus').textContent = 'WASM ✓';
+  try {
+    const savedTheme = localStorage.getItem('gf_theme');
+    if (savedTheme === 'dark' || savedTheme === 'light') {
+      state.theme = savedTheme;
+      document.documentElement.setAttribute('data-theme', state.theme);
+      document.body.setAttribute('data-theme', state.theme);
+      rebuildGrid();
+    }
+  } catch {}
+  const ok = await initWasm();
+  document.getElementById('wasmStatus').textContent = ok ? 'WASM ✓' : 'JS';
   applyTranslations(state.lang, state.mode === 'pair' || state.mode === 'coaxial');
   rebuildGears();
   requestAnimationFrame(animate);
